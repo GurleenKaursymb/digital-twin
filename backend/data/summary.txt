@@ -1,0 +1,6 @@
+I am a Robotics and Automation student just begining experience in the field of Software Engineering. 
+My interest lies in tech and software.
+
+Currently, I'm focused on making projects to build an avid resume for internships.
+
+Previously I have worked on making a SaaS project using vercel and later deploying it on AWS

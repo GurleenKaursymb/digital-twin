@@ -1,0 +1,20 @@
+{
+    "full_name": "Gurleen Kaur",
+    "name": "Sheenam",
+    "current_role": "Student of Robotics and Automation",
+    "location": "India ",
+    "email": "gksheenam@gmail.com",
+    "linkedin": "https://www.linkedin.com/in/gurleen-kaur-5337932a9/",
+    "specialties": [
+      "Writing",
+      "Tech Enthusiast"
+    ],
+    "years_experience": 0,
+    "education": [
+      {
+        "degree": "Robotics and Automation with minors in Computer Science",
+        "institution": "Symbiosis Institute of Technology, Lavale",
+        "year": "2025-2029"
+      }
+    ]
+  }

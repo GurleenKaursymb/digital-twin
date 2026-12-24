@@ -33,3 +33,91 @@ The code essentially has three major responsibilities:
 3. Memory - It saves and retrieves previous conversations so that the AI can maintain context. 
 
 -- Next i created a new folder called components and made a file called twin.tsx 
+
+Now for day2 
+First i created a new folder called data inside backend So that instead of putting all the persnal information directly inside python code, it can be organised safely in separate files. So its now easier for me to change or update the information without having to change the code. So I created three files inside data - facts to store the basic information (in JSON format so that information could be stored using key-value pairs), summary.txt for basic summary about my background, style.txt to tell AI the communication style i need it to have. I also added my linkedin profile pdf into this data folder so that instead of having to manually tyoe all the information igt has in the python code the program can directly extract the info from the pdf. 
+
+Next i created a python file called resources inside backend to collect all the information from the personal data files. 
+
+Then a created another python file inside backend called context which would make all this collected information into instructions for the AI. 
+I updated the requirements file to include boto3 which connects pythonn to AWS services, pypdf to read pdf files, mangum to connect FastAPI with AWS Lambda {Because basically FastAPI applications normally run using uvicorn but AWS Lambda has a different execution system so Mangum acts as a bridge to allow the FastAPI application to run through Lambda}
+
+-> Then i updated server.py file for AWS. SO first of all how i want my system to work is : 
+
+Frontend -- Next. js is where the user will type the message ---> HTTP request ---> Backend -- FastAPI (Server.py) will process the messages and manage conversations ---> Now this backend is connected to two things:
+1. Backend receives the conversation history so the S3 -- memory storage stores previous conversation 
+2. Backend also communicates with the AI model Groq which generates the chatbot's answer. 
+
+So first of all i integrated AWS using boto3 which allows python to communicate with AWS service such as S3. 
+*NExt i updated the CORS configuration allowed origins and HTTP methods so that the deployed frontend can communicate with the backend So basically earlier the frontend and backend were running locally so after deployment the frontend and backend have AWS URLs. But CORS is not authentication it does not prove that the user can communicate with my chatbot. 
+*Next so the chatbot already received messages from the frontend and returned AI responses but the updated backend needs a clearly defined structure for requests and responses including conversation identification. So now the code has been changed to expect a message but optionally a session ID and returns the response with the session ID/unique conversation number. I did this so that the backend can identify which conversation a message belongs to. 
+*Previously my backend loaded the conversation history from local JSON files but it couldnt retrieve that conversation from S3. So next i modified load_conversation() to support both local storage as well as S3. So now the backend can retrieve previous conversations from either location. So now the deployed lambda backend could retrieve conversation history from S3 rather than depending on files stored on our computer.
+*save_conversation() was also modified to support S3 because apart from retrieving old conversation we also need to save new conversations 
+*/chat endpoint was updated - previously the chatbot used local JSON files for conversation memory so /chat was updated to use the new S3 loading and saving functions. So now it can retrieve previous messages, sends conversation context to AI, saves new messages in AI and returns the response. {only the last 10 messages are sent to AI although more can remain saved}. 
+*Adding /conversation/{session_id} - Before conversation history could be retieved internally through /chat, but there was no separate endpoint for it. I added /conversation/{session_id}. But now we can retrieve a specific conversation using its session ID.
+*I created lambda_handler.py - Intially FastAPI ran locally using uvicorn so i created lambda_handler.py and added mangum. Mangum connects the existing FastAPI application to AWS lambda. and lambda needs a compatible handler to invoke FastaPI without running it through the usual local uvicorn command. 
+*So next i configured the lambda handler - initially the backend was started manually using uvicorn so i changed and set the AWS lambda handler to lambda_handler.handler. So now AWS knows which file and handler to invoke. This was done becuase now API gateway requests can reach and execute our FastAPI application through Lambda. 
+
+Next i had to prepare AWS to host my application. In AWS i created an iam user group [IAM user group is basically a collection of AWS users who share the same permission. So instead of giving each user permission separately, they are just given to the group and all the members automatically get those permissions.] I created one called TwinAccess and attached policies which grant access to Lambda, S3, API Gateway, Cloudfront, IAM and DynamoDB. I then added my existing IAM user aiengineer to the group so that it automatically receives the permissions attached to the group. 
+
+Next was preparing deploy.py in backend - its a python script which prepares backend code for deployment to AWS lambda. It imports modules, makes a fresh lambda-package folder, installs dependencies - basically my computer runs on Windows but AWS Lambda runs on Linux so docker helps install required dependencies or python libraries in a Linux environment compatible with AWS Lambda, then it also copies the backend files server.py, lambda_handler.py, context.py and resources.py into the package. It also copies the data folder containing the personal information files and compresses all of the above into lambda-deployment.zip which is ready for deployment to AWS Lambda. 
+
+= NExt step was deploying the Lambda Function. i created a function named twin-api selecting x86_64 as the architechture (actitechture must match the architechture used to build the deployment package) and python 3.12 as the runtime (runtime is the specific python environment). Then i uploaded lambda-deployment.zip which contains the backend code and dependencies. This could be uploaded directly or through S3. S3 is an alternative for uploading larger deployment packages. Further i configured the handler to lambda_handler.handler --> So lambda_handler is the python file lambda_handler.py and then further .handler is the function inside that file so handler is Mangum(app) - it tells lambda which function to execute. Then i configured the environment variables and increased lambda timeout {Lambda needs time to receive message, retrieve conversation history, contact the AI and save response. Timeout determines how long lambda runs before AWS stops execution}
+
+=Next was creating the S3 bucket to store conversation history and each conversation session is stored as a separate JSON file. S3 provides permanent storage meaning that conversation remain saved even when lambda stops. So S3 is important because it provides durable storage for conversation history across multiple lambda executions. Then again i updated environment variables and gave lambda S3 permissions. This was the memory bucket. I also created a second frontend S3 bucket to store the website files (HTML , CSS , JavaScript, and images) 
+
+=Next i enabled static website hosting on the frontend bucket. I configured index.html which is the default page when someone visits the website and 404.html which is the page displayed when the requested website resource is not found. so now the S3 can serve the static frontend files without requiring a separate web server. 
+
+** Static website hosting - allows S3 to host frontend files such as HTML, CSS, and javascript without running a backend server. **
+
+*The next part was setting up the API gateway - API gateway allows applications to communicate with backend services through HTTP / HTTPS endpoints without directly exposing Lambda. So first i created an HTTP API in Amazon API gateway and connected it to my lambda function twin-api and this connection is called an Integration. 
+The next step was configuring routes. Basically a route determines which backend operation should handle a particular HTTP request. 
+
+GET / - Root endpoint
+Get /health - checks whether the backend is running. 
+POST /chat - sends user messages to the chatbot 
+
+= The next step was configuring stages. Stage is a version / environment of my API. so there are like dev - where we test changes and production - the version used by actual visitors. I selected the $default stage. This is a special stage in API Gateway. It allows the API to work without adding a stage name to the URL. I also enabled auto-deploy. Normally after changing the API route or settings, we need to deploy those settings manually. Auto deploy just automatically apply the changes. 
+
+AWS generated an invoke URL - the invoke URL is the address clients use to send HTTP requests to API gateway. 
+
+Next i configured CORS and tested the API. 
+
+= Next step was building and deploying Frontend - first i had to update the frontend API URL. I replaced the local URL http://localhost:8000/chat {because initially baclend was on localhost:8000 which tells the frontend to send the user's chat message to the backend runnnning on port 8000 on this computer} but when we deploy the project - Now the backend is running on AWS Lambda instead of personal computer. so basically if i had kept localhost:8000 the deployed website will try to contact the visitor's own computer instead of AWS backend. So i replaced it with API gateway /chat URL. 
+
+second i had to configure the Next.js static report. (basically the frontend is built using Next.js which can normally require a running server to handle certain fetaures. But i want to host the frontend on Amazon S3 which serves static files. so i needed to convert the Next.js frontend into Static files) and build static export and uploaded the frontedn to S3. 
+
+= The next part was setting up CloudFront. So first i copied the S3 website endpoint. a website endpoint is the URL through which people can access my website hosted on S3. Now S3 static website endpoints do not directly support HTTPS this is one of the reason i needed CloudFront. Next i created a cloudForont Distribution. So a cloudFront distribution is the configuration which tells cloudfront where the website files are stored, how the visitors can access them, how the requests should be handled, and what content should be cached etc. Cloudfront provides HTTPS with visitors. I waited for it to deploy and uodated the CORS settings. NExt step was invalidating CloudFront Cache. So first of all chaching is basically - CloudFront stores copies of the website files so that it can serve them faster to visitors. But suppose i upload an updated version of index.html on S3. Cloudfront still has the older version cached so visitors might continue seeing the older website. So the solution is Cache invalidation. an invalidation is created using /*. * means all paths, so cloudfront removes the matching cached objects so updated files can be fetched from S3. 
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+The next phase was to transition the AI digital Twin application to AWS bedrock and deploy it using AWS services.
+
+The original project used OpenAI. So i first modified the LLm integration to use Groq instead of OpenAI and later migrated the application from Groq to AWS Bedrock using the Nova Lite Model. 
+
+From amongst the different AWS Bedrock models, i chose Nova Lite for the application because it offered a suitable balance of performance and capability for the AI Digital Twin. 
+
+Next I configured the permissions required by the Lambda function to access AWS services - The permissions allowed the backend to communicate with Bedrock, write logs and store conversation history. 
+
+So the next part was modifying the backend to use AWS bedrock instead of Groq. 
+I deployed the backend as AWS Lmbda function and also configures the required environment variables. This allowed the deployed lambda function to access bedrock and S3 using the configured AWS permission. I used Amazon S3 to persist conversation history. Now the backend can store session data in JSON files in S3. Each conversation is associated with a session ID and its hisotry is stored using that ID. 
+
+I set USE_S3 to true ensuring that the application used S3 for persistent conversation storage. 
+
+I tested the deployed Lambda function using AWS Lambda test events.
+
+I tested the /health endpoint using the API gateaway and confirmed that the app was healthy, S3 was working and Nova Lite was configured correctly. 
+
+I tested the /chat endpoint by asking the AI to introduce itself. Nova Lite successfully generated a response.
+
+I sent another message using the same session ID and asked the AI to remember my first question. It correctly recalled the message. I also checked S3 and confirmed that the conversation was saved in a JSON file.
+
+These tests confirmed that the AI, AWS Bedrock, and saved conversation memory were all working correctly.
+
+I used Amazon API Gateway to connect the frontend to the Lambda backend through a public URL. I also opened the frontend using CloudFront. The website loaded successfully, and I sent a test message through the chat interface. The AI responded correctly. This confirmed that the complete application was woking. 
+
+Next, I explored AWS CloudWatch to monitor the deployed Lambda function. This allowed me to inspect the execution logs generated by the function.
+
+--------------------------------------------------------------------------------
+
+Before the next phase i had to delete the resources i had already created on AWS manually 

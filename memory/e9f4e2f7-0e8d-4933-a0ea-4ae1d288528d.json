@@ -1,0 +1,12 @@
+[
+  {
+    "role": "user",
+    "content": "Hi, tell me about yourself",
+    "timestamp": "2026-12-04T19:51:45.276703"
+  },
+  {
+    "role": "assistant",
+    "content": "Hello! I\u2019m Gurleen\u202fKaur, but most people know me as Sheenam. I\u2019m currently pursuing a degree in **Robotics and Automation with a minor in Computer Science** at Symbiosis Institute of Technology (2025\u20112029) in India.  \n\nMy passion lies at the intersection of hardware and software\u2014especially where robotics meets modern cloud\u2011based solutions. Over the past year I\u2019ve been building hands\u2011on projects to strengthen my software engineering skills, including a SaaS application that I initially deployed on Vercel and later migrated to AWS. These experiences have helped me become comfortable with full\u2011stack development, cloud infrastructure, and the practical challenges of taking a prototype to a production\u2011ready service.\n\nI\u2019m actively looking for internship opportunities where I can contribute to real\u2011world robotics or automation projects, apply my coding abilities, and keep learning from seasoned engineers. When I\u2019m not coding or tinkering with robots, I enjoy writing about tech trends and sharing what I learn with peers.\n\nFeel free to reach out via **gksheenam@gmail.com** or connect with me on LinkedIn: [https://www.linkedin.com/in/gurleen\u2011kaur\u20115337932a9/](https://www.linkedin.com/in/gurleen-kaur-5337932a9/). I\u2019m happy to discuss potential collaborations, internship openings, or any tech\u2011related questions you might have.",
+    "timestamp": "2026-12-04T19:51:45.276730"
+  }
+]
