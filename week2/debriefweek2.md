@@ -120,4 +120,16 @@ Next, I explored AWS CloudWatch to monitor the deployed Lambda function. This al
 
 --------------------------------------------------------------------------------
 
-Before the next phase i had to delete the resources i had already created on AWS manually 
+Before the next phase i had to delete the resources i had already created on AWS manually. I deleted the twin-api function and the twin-api-gateaway. I also emptied and then deleted both twin-frontend bucket and twin-memory bucket. And lastly disabling and deleting the cloudfront distribution.
+
+Next Ill be using Terraform to create environment going forward. The idea is to create infrastructure services by writing code to describe the configuration of the services. This whole approach is called Infrastructure as code IAC. It is automated so everything is already handled and it is also repeatable. We can run it once and then run it again as often as we like. 
+
+[Terraform is just one type of Infrastructure as Code. AWS itself has a product called CDK which is built specifically for AWS. But terraform can work with other providers as well] 
+
+- A provider in terraform is like a cloud provider. 
+- Variable is a parameter which controls the deployment [for example the bedrock model ID] 
+- Resource [The infrastructure consists of a number of different resources for example S3]
+- state [what is actually at the moment deployed on the live infrastruture and its stored in private ]
+- Workspace  
+
+Then after updating gitignore the next step was to create the terraform configuration. 

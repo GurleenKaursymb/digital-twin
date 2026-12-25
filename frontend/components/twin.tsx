@@ -28,10 +28,19 @@ export default function Twin() {
     const sendMessage = async () => {
         if (!input.trim() || isLoading) return;
 
+        const messageText = input.trim();
+
+        // Generate a session ID for the first message.
+        const activeSessionId = sessionId || crypto.randomUUID();
+
+        if (!sessionId) {
+            setSessionId(activeSessionId);
+        }
+
         const userMessage: Message = {
             id: Date.now().toString(),
             role: 'user',
-            content: input,
+            content: messageText,
             timestamp: new Date(),
         };
 
@@ -40,23 +49,29 @@ export default function Twin() {
         setIsLoading(true);
 
         try {
-            const response = await fetch('https://gc3t5uc6sk.execute-api.ap-south-1.amazonaws.com/chat', {
+            const apiUrl =
+                process.env.NEXT_PUBLIC_API_URL ||
+                'http://localhost:8000';
+
+            const response = await fetch(`${apiUrl}/chat`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
                 body: JSON.stringify({
-                    message: input,
-                    session_id: sessionId || undefined,
+                    message: messageText,
+                    session_id: activeSessionId,
                 }),
             });
 
-            if (!response.ok) throw new Error('Failed to send message');
-
             const data = await response.json();
 
-            if (!sessionId) {
-                setSessionId(data.session_id);
+            if (!response.ok) {
+                throw new Error(
+                    data.detail
+                        ? JSON.stringify(data.detail)
+                        : `API request failed with status ${response.status}`
+                );
             }
 
             const assistantMessage: Message = {
@@ -67,16 +82,23 @@ export default function Twin() {
             };
 
             setMessages(prev => [...prev, assistantMessage]);
+
         } catch (error) {
-            console.error('Error:', error);
-            // Add error message
+            console.error('Chat API Error:', error);
+
             const errorMessage: Message = {
                 id: (Date.now() + 1).toString(),
                 role: 'assistant',
-                content: 'Sorry, I encountered an error. Please try again.',
+                content: `Sorry, I encountered an error: ${
+                    error instanceof Error
+                        ? error.message
+                        : 'Unknown error'
+                }`,
                 timestamp: new Date(),
             };
+
             setMessages(prev => [...prev, errorMessage]);
+
         } finally {
             setIsLoading(false);
         }
@@ -97,7 +119,9 @@ export default function Twin() {
                     <Bot className="w-6 h-6" />
                     AI Digital Twin
                 </h2>
-                <p className="text-sm text-slate-300 mt-1">Your AI course companion</p>
+                <p className="text-sm text-slate-300 mt-1">
+                    Your AI course companion
+                </p>
             </div>
 
             {/* Messages */}
@@ -106,7 +130,9 @@ export default function Twin() {
                     <div className="text-center text-gray-500 mt-8">
                         <Bot className="w-12 h-12 mx-auto mb-3 text-gray-400" />
                         <p>Hello! I&apos;m your Digital Twin.</p>
-                        <p className="text-sm mt-2">Ask me anything about AI deployment!</p>
+                        <p className="text-sm mt-2">
+                            Ask me anything about AI deployment!
+                        </p>
                     </div>
                 )}
 
@@ -135,7 +161,9 @@ export default function Twin() {
                             <p className="whitespace-pre-wrap">{message.content}</p>
                             <p
                                 className={`text-xs mt-1 ${
-                                    message.role === 'user' ? 'text-slate-300' : 'text-gray-500'
+                                    message.role === 'user'
+                                        ? 'text-slate-300'
+                                        : 'text-gray-500'
                                 }`}
                             >
                                 {message.timestamp.toLocaleTimeString()}

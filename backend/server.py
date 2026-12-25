@@ -26,7 +26,7 @@ AWS_REGION = os.getenv("DEFAULT_AWS_REGION", "ap-south-1")
 
 BEDROCK_MODEL_ID = os.getenv(
     "BEDROCK_MODEL_ID",
-    "apac.amazon.nova-lite-v1:0"
+    "amazon.nova-micro-v1:0"
 )
 
 USE_S3 = os.getenv("USE_S3", "false").lower() == "true"
@@ -41,7 +41,10 @@ if memory_dir_setting.is_absolute():
 else:
     MEMORY_DIR = (BACKEND_DIR / memory_dir_setting).resolve()
 
-MEMORY_DIR.mkdir(parents=True, exist_ok=True)
+# Lambda has a read-only filesystem except for /tmp.
+# When S3 is enabled, local memory storage is not needed.
+if not USE_S3:
+    MEMORY_DIR.mkdir(parents=True, exist_ok=True)
 
 
 # --------------------------------------------------
@@ -72,7 +75,8 @@ app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:3000",
-        "http://127.0.0.1:3000"
+        "http://127.0.0.1:3000",
+        os.getenv("CORS_ORIGINS", "")
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -236,7 +240,7 @@ def get_first_user_message(conversation: list):
 
 
 # --------------------------------------------------
-# 9. SEND MESSAGE TO AMAZON NOVA LITE
+# 9. SEND MESSAGE TO AMAZON BEDROCK
 # --------------------------------------------------
 
 def call_bedrock(conversation: list, user_message: str):
@@ -384,7 +388,7 @@ def chat(request: ChatRequest):
 
     else:
 
-        # Let Nova Lite handle normal conversations.
+        # Let Bedrock handle normal conversations.
         assistant_response = call_bedrock(
             conversation,
             user_message
