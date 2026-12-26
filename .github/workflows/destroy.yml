@@ -22,19 +22,18 @@ permissions:
 jobs:
   destroy:
     name: Destroy ${{ github.event.inputs.environment }}
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     environment: ${{ github.event.inputs.environment }}
-    
+
     steps:
       - name: Verify confirmation
+        shell: pwsh
         run: |
-          if [ "${{ github.event.inputs.confirm }}" != "${{ github.event.inputs.environment }}" ]; then
-            echo "❌ Confirmation does not match environment name!"
-            echo "You entered: '${{ github.event.inputs.confirm }}'"
-            echo "Expected: '${{ github.event.inputs.environment }}'"
+          if ("${{ github.event.inputs.confirm }}" -ne "${{ github.event.inputs.environment }}") {
+            Write-Error "Confirmation does not match environment name!"
             exit 1
-          fi
-          echo "✅ Destruction confirmed for ${{ github.event.inputs.environment }}"
+          }
+          Write-Host "Destruction confirmed for ${{ github.event.inputs.environment }}"
 
       - name: Checkout code
         uses: actions/checkout@v4
@@ -49,20 +48,16 @@ jobs:
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
         with:
-          terraform_wrapper: false  # Important: disable wrapper to get raw outputs
+          terraform_wrapper: false
 
       - name: Run Destroy Script
+        shell: pwsh
         run: |
-          # Set environment variables for the script
-          export AWS_ACCOUNT_ID=${{ secrets.AWS_ACCOUNT_ID }}
-          export DEFAULT_AWS_REGION=${{ secrets.DEFAULT_AWS_REGION }}
-          
-          # Make script executable and run it
-          chmod +x scripts/destroy.sh
-          ./scripts/destroy.sh ${{ github.event.inputs.environment }}
-        env:
-          AWS_ROLE_ARN: ${{ secrets.AWS_ROLE_ARN }}
+          $env:AWS_ACCOUNT_ID = "${{ secrets.AWS_ACCOUNT_ID }}"
+          $env:DEFAULT_AWS_REGION = "${{ secrets.DEFAULT_AWS_REGION }}"
+
+          ./scripts/destroy.ps1 -Environment "${{ github.event.inputs.environment }}"
 
       - name: Destruction Complete
         run: |
-          echo "✅ Environment ${{ github.event.inputs.environment }} has been destroyed!"
+          echo "Environment ${{ github.event.inputs.environment }} has been destroyed!"
