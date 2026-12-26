@@ -1,3 +1,13 @@
+terraform {
+  backend "s3" {
+    bucket         = "twin-terraform-state-459936082015"
+    key            = "twin/terraform.tfstate"
+    region         = "ap-south-1"
+    dynamodb_table = "twin-terraform-locks"
+    encrypt        = true
+  }
+}
+
 # Data source to get current AWS account ID
 data "aws_caller_identity" "current" {}
 
