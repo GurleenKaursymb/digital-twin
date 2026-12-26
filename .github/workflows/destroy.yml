@@ -43,7 +43,7 @@ jobs:
         with:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           role-session-name: github-actions-destroy
-          aws-region: ${{ secrets.DEFAULT_AWS_REGION }}
+          aws-region: ap-south-1
 
       - name: Setup Terraform
         uses: hashicorp/setup-terraform@v3
@@ -54,7 +54,7 @@ jobs:
         shell: pwsh
         run: |
           $env:AWS_ACCOUNT_ID = "${{ secrets.AWS_ACCOUNT_ID }}"
-          $env:DEFAULT_AWS_REGION = "${{ secrets.DEFAULT_AWS_REGION }}"
+          $env:DEFAULT_AWS_REGION = "ap-south-1"
 
           ./scripts/destroy.ps1 -Environment "${{ github.event.inputs.environment }}"
 
