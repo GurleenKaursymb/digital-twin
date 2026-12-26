@@ -18,7 +18,7 @@ resource "aws_iam_role" "github_actions" {
           "token.actions.githubusercontent.com:aud" = "sts.amazonaws.com"
         }
         StringLike = {
-          "token.actions.githubusercontent.com:sub" = "repo:GurleenKaursymb/digital-twin:*"
+          "token.actions.githubusercontent.com:sub" = "repo:GurleenKaursymb@228371818/digital-twin@1481050308:*"
         }
       }
     }]
@@ -117,3 +117,4 @@ resource "aws_iam_role_policy_attachment" "github_route53" {
   role       = aws_iam_role.github_actions.name
   policy_arn = "arn:aws:iam::aws:policy/AmazonRoute53FullAccess"
 }
+
