@@ -38,3 +38,4 @@ uv.lock
 .idea/
 *.swp
 .DS_Store
+terraform-state-backup.json
