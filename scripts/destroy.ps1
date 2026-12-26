@@ -1,8 +1,11 @@
+
 param(
     [Parameter(Mandatory=$true)]
     [string]$Environment,
     [string]$ProjectName = "twin"
 )
+
+$ErrorActionPreference = "Stop"
 
 # Validate environment parameter
 if ($Environment -notmatch '^(dev|test|prod)$') {
@@ -16,60 +19,73 @@ Write-Host "Preparing to destroy $ProjectName-$Environment infrastructure..." -F
 # Navigate to terraform directory
 Set-Location (Join-Path (Split-Path $PSScriptRoot -Parent) "terraform")
 
-# Get AWS Account ID for backend configuration
+# Get AWS Account ID
 $awsAccountId = aws sts get-caller-identity --query Account --output text
-$awsRegion = if ($env:DEFAULT_AWS_REGION) { $env:DEFAULT_AWS_REGION } else { "us-east-1" }
+if ($LASTEXITCODE -ne 0) {
+    throw "Failed to retrieve AWS account ID"
+}
 
-# Initialize terraform with S3 backend
+$awsRegion = "ap-south-1"
+
+# Initialize Terraform with the same remote state used by deployment
 Write-Host "Initializing Terraform with S3 backend..." -ForegroundColor Yellow
-terraform init -input=false `
+
+terraform init -input=false -reconfigure `
   -backend-config="bucket=twin-terraform-state-$awsAccountId" `
-  -backend-config="key=$Environment/terraform.tfstate" `
+  -backend-config="key=twin/terraform.tfstate" `
   -backend-config="region=$awsRegion" `
   -backend-config="dynamodb_table=twin-terraform-locks" `
   -backend-config="encrypt=true"
 
-# Check if workspace exists
-$workspaces = terraform workspace list
-if (-not ($workspaces | Select-String $Environment)) {
-    Write-Host "Error: Workspace '$Environment' does not exist" -ForegroundColor Red
-    Write-Host "Available workspaces:" -ForegroundColor Yellow
-    terraform workspace list
-    exit 1
+if ($LASTEXITCODE -ne 0) {
+    throw "Terraform initialization failed"
 }
 
-# Select the workspace
-terraform workspace select $Environment
+# Select the same workspace used by deployment
+Write-Host "Selecting default workspace..." -ForegroundColor Yellow
+terraform workspace select default
+
+if ($LASTEXITCODE -ne 0) {
+    throw "Failed to select default workspace"
+}
 
 Write-Host "Emptying S3 buckets..." -ForegroundColor Yellow
 
-# Define bucket names with account ID (matching Day 4 naming)
+# Define bucket names
 $FrontendBucket = "$ProjectName-$Environment-frontend-$awsAccountId"
 $MemoryBucket = "$ProjectName-$Environment-memory-$awsAccountId"
 
 # Empty frontend bucket if it exists
-try {
-    aws s3 ls "s3://$FrontendBucket" 2>$null | Out-Null
+aws s3 ls "s3://$FrontendBucket" 2>$null
+if ($LASTEXITCODE -eq 0) {
     Write-Host "  Emptying $FrontendBucket..." -ForegroundColor Gray
     aws s3 rm "s3://$FrontendBucket" --recursive
-} catch {
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to empty frontend bucket"
+    }
+} else {
     Write-Host "  Frontend bucket not found or already empty" -ForegroundColor Gray
 }
 
 # Empty memory bucket if it exists
-try {
-    aws s3 ls "s3://$MemoryBucket" 2>$null | Out-Null
+aws s3 ls "s3://$MemoryBucket" 2>$null
+if ($LASTEXITCODE -eq 0) {
     Write-Host "  Emptying $MemoryBucket..." -ForegroundColor Gray
     aws s3 rm "s3://$MemoryBucket" --recursive
-} catch {
+
+    if ($LASTEXITCODE -ne 0) {
+        throw "Failed to empty memory bucket"
+    }
+} else {
     Write-Host "  Memory bucket not found or already empty" -ForegroundColor Gray
 }
 
-Write-Host "Running terraform destroy..." -ForegroundColor Yellow
+Write-Host "Running Terraform destroy..." -ForegroundColor Yellow
 
-# Run terraform destroy with auto-approve
+# Destroy the infrastructure for the selected environment
 if ($Environment -eq "prod" -and (Test-Path "prod.tfvars")) {
-    terraform destroy -var-file=prod.tfvars `
+    terraform destroy -var-file="prod.tfvars" `
                      -var="project_name=$ProjectName" `
                      -var="environment=$Environment" `
                      -auto-approve
@@ -79,8 +95,8 @@ if ($Environment -eq "prod" -and (Test-Path "prod.tfvars")) {
                      -auto-approve
 }
 
+if ($LASTEXITCODE -ne 0) {
+    throw "Terraform destroy failed"
+}
+
 Write-Host "Infrastructure for $Environment has been destroyed!" -ForegroundColor Green
-Write-Host ""
-Write-Host "  To remove the workspace completely, run:" -ForegroundColor Cyan
-Write-Host "   terraform workspace select default" -ForegroundColor White
-Write-Host "   terraform workspace delete $Environment" -ForegroundColor White
