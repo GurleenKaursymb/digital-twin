@@ -133,3 +133,73 @@ Next Ill be using Terraform to create environment going forward. The idea is to 
 - Workspace  
 
 Then after updating gitignore the next step was to create the terraform configuration. 
+
+
+-- Now Terraaform maintains a state file which records the infrastructure it manages. This file basically helps Terraform understand which resources already exist and what changes are needed when the configuration is updated. For my project this file was stored in amazon S3 instead of being managed only on my local machine. The S3 bucket stores the Terraform state, while DynamoDB is used for state locking - State locking helps prevent multiple Terraform operations from modifying the same state at the same time.  
+
+I worked on using deployment scripts to automate the process of setting up the Digital Twin on AWS. First I packaged the backend code into a Lambda deployment zip file. After the infrastructure was created, the deployment script retrieved important outputs such as the API Gateway URL and the frontend S3 bucket name.
+The frontend needed the API Gateway URL so that it could send requests to the correct backend.
+
+So the deployment process - 
+
+First the lambda deployment package was built --> Terraform was initialised --> and then the terraform configuration was applied to AWS --> the API Gateway URL and the frontend S3 bucket name were retrieved --> And then the frontend was configured with the backend API URL --> the frontend dependencies were installed --> The next.js frontend was built --> then the generated frontend files were uploaded on S3 --> And then finally, the Cloudfront URL used to access the deployed application was retrieved. 
+
+Next, Since i was working on windows I used powershell scripts to perform the deployment process. This whole thing helped me understand that automation scripts depend not only on the cloud services being used but also on the operating system and execution environment. 
+
+
+Now the concept of Terraform workspaces is that they allow the same infrastructure configuration to manage separate environments. So for example a project can have dev for development, test for testing, prod for production. 
+
+Each workspace maintains its own Terraform state, allowing Terraform to track resources separately for each environment. So the same configuration can be used to create different environments without mixing their infrastructure state.
+
+While following the course, i encountered a problem. The course expected the deployment script to use an environment-specific workspace such as dev. However, my deployment script selected the default workspace. This meant that the resources were deployed using the default Terraform workspace even though their names included the dev environment prefix. I initially encountered problems because the destruction workflow attempted to select the dev workspace, which did not contain the state used by my deployment. 
+
+-- So the resource names and Terraform workspaces are not the same thing. The resource name may contain an environment label, but Terraform uses the workspace and backend configuration to determine which state it is working with.
+
+The next step was automating Infrastructure Cleanup with Github Actions. 
+
+-After deploying the application, I also worked on automating the destruction of the AWS resources.
+
+This was important because leaving cloud resources running after testing can lead to unnecessary costs.
+
+I used GitHub Actions to run the cleanup process through a workflow that could be triggered from the GitHub repository.
+The workflow was intended to execute the destruction script, empty the required S3 buckets, and use Terraform to destroy the infrastructure it had created.
+However, the initial cleanup workflow did not work correctly, and I had to troubleshoot several issues.
+
+ISSUE 1:
+First issue was that the original Github Actions workflow wanted to execute destroy.sh (Bash Destruction Script) But since i was using windows i had made destroy.ps1 instead of the bash script expected by the workflow. This caused the workflow to fail because it could not find the required script.
+
+FIX 1: 
+So I modified the workflow to use a Windows runner and execute the PowerShell destruction script. This allowed the workflow to use the script that was actually present in my project. 
+
+ISSUE 2:
+The destruction workflow then encountered an invalid AWS region error. The AWS region value was masked or unavailable in the workflow environment, which meant Terraform and the AWS commands could not initialize correctly.
+
+FIX 2:
+I explicitly configured the AWS region in the destruction workflow and PowerShell environment as ap-south-1.
+
+ISSUE 3: 
+The next issue occurred when the destruction script attempted to select the dev Terraform workspace. However, my deployment had actually used the default workspace. 
+
+FIX 3: 
+I changed the destruction script to select the default workspace.
+
+ISSUE 4: 
+After fixing the workspace issue, Terraform destruction failed because the Lambda deployment package was missing. Even though the purpose of the workflow was to destroy the infrastructure, Terraform still needed to evaluate the configuration. Since the ZIP file was missing, Terraform could not complete that process. 
+FIX 4:
+I updated the GitHub Actions destruction workflow to prepare the Lambda deployment package before running Terraform destruction.
+
+*The next very important part of the cleanup process was handling the S3 buckets. The frontend bucket contained the deployed frontend files, while the memory bucket stored conversation data.S3 buckets cannot be deleted directly if they still contain objects. Because of this, the destruction script first emptied the frontend and memory buckets before running Terraform destruction. 
+
+*** I learned that infrastructure automation requires both deployment and destruction to be handled properly.
+
+It is not enough to create resources successfully. A reliable deployment setup should also allow those resources to be tracked, managed, and removed when they are no longer needed.
+
+--------------------------------------------------------------------------------
+
+The next phase was CI/CD with GitHub Actions (Continuous Integration and Continuous Delivery/Deployment .... It's a way of automating the process of testing, preparing, and deploying code so developers don't have to manually perform every step.)
+
+By connecting GitHub with AWS and Terraform, infrastructure deployment and destruction can be handled through workflows instead of having to run every step manually.
+
+While working on the destroy workflow, I encountered several issues, including the workflow using a script designed for a different operating system, incorrect Terraform workspace selection, AWS region configuration problems, and a missing Lambda deployment package required by Terraform. Debugging these issues helped me understand that an automated workflow depends on more than just the workflow file itself. The scripts, Terraform configuration, state management, environment settings, and required deployment files must all work together correctly for the process to succeed.
+
+Another important learning was that infrastructure automation requires both deployment and destruction to be handled properly. Successfully creating resources is only one part of the process. A reliable setup should also allow infrastructure to be tracked, managed, and safely removed when it is no longer needed.
